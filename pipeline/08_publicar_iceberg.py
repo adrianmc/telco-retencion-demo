@@ -6,7 +6,9 @@ Impala. La app sigue leyendo los Parquet del proyecto para responder rápido.
 
 Requisitos: sesión de CAI con Spark habilitado (Spark 3 runtime addon) y la
 conexión Spark del ambiente. Ver GUIA_CONSTRUCCION.md, Fase 3.
-Uso: python pipeline/08_publicar_iceberg.py  (variable DEMO_DB para cambiar la base, por defecto telco_demo)
+Uso (el bucket es el del ambiente; aparece en el error de S3 o en el Data Lake):
+  DEMO_S3_BUCKET=s3a://<bucket-del-ambiente> python pipeline/08_publicar_iceberg.py
+Variable opcional DEMO_DB para cambiar la base (por defecto telco_demo).
 """
 import os
 import sys
@@ -32,8 +34,16 @@ if faltan:
     sys.exit(f"No se encontraron {faltan}. Revise: ls {LIB} | grep -i iceberg")
 print("Jars de Iceberg:", JARS)
 
+# Con RAZ, los executors firman cada petición a S3 con un delegation token que el driver
+# solo pide para los buckets listados aquí. Sin esto: RazS3ClientCredentialsException 401.
+BUCKET = os.environ.get("DEMO_S3_BUCKET", "").rstrip("/")
+if not BUCKET.startswith("s3a://"):
+    sys.exit("Defina el bucket del ambiente, ej.: DEMO_S3_BUCKET=s3a://mi-bucket python pipeline/08_publicar_iceberg.py")
+print("Bucket con delegation token:", BUCKET)
+
 spark = (SparkSession.builder.appName("telco-demo-iceberg")
          .config("spark.jars", ",".join(JARS))
+         .config("spark.kerberos.access.hadoopFileSystems", BUCKET)
          .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
          .config("spark.sql.catalog.spark_catalog", "org.apache.iceberg.spark.SparkSessionCatalog")
          .config("spark.sql.catalog.spark_catalog.type", "hive")

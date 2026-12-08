@@ -137,10 +137,11 @@ Si el paso 06 no muestra esos 6 segmentos, **no sigas**: revisa que se ejecutaro
 **Para qué:** mostrar que el Cliente 360 y los scores viven en el lago como tablas Iceberg gobernadas por Ranger y Atlas, y que se consultan desde Hue. La app sigue leyendo los Parquet del proyecto para responder rápido; esto no cambia la demo si falla.
 
 1. Detén la sesión actual y abre una nueva con **Enable Spark: activado** (Spark 3.x) y 4 vCPU / 16 GiB.
-2. [CAI Terminal]:
+2. [CAI Terminal], con el bucket S3 del ambiente (no lo guardes en el repositorio):
    ```
-   python pipeline/08_publicar_iceberg.py
+   DEMO_S3_BUCKET=s3a://<bucket-del-ambiente> python pipeline/08_publicar_iceberg.py
    ```
+   Por qué el bucket: con RAZ, el driver de Spark solo pide delegation tokens para los buckets listados en `spark.kerberos.access.hadoopFileSystems`; sin él, los executors reciben 401 de RAZ al escribir.
    Debe listar `telco_demo.cliente_360: 250,000 filas`, `telco_demo.scores_clientes: 250,000 filas`, etc.
    Validar en ensayo: si Spark no reconoce `iceberg`, revisa que el runtime addon de Spark sea 3.x y que el usuario tenga permisos de creación en la base (Ranger, política de Hadoop SQL).
 3. [Hue] con el Virtual Warehouse de Impala:
