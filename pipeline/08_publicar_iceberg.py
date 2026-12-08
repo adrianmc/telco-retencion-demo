@@ -22,7 +22,18 @@ TABLAS = ["perfil_clientes", "uso_mensual", "recargas", "tickets_falla", "campan
 
 from pyspark.sql import SparkSession
 
+# Los executors de Spark en CAI no traen Iceberg en su classpath: hay que enviarles los jars
+# que vienen en el runtime (/opt/spark/optional-lib). Sin esto: ClassNotFoundException SparkWrite$WriterFactory
+# Se usan los nombres sin versión (el runtime trae además copias con versión; cargar ambas duplica clases).
+LIB = "/opt/spark/optional-lib"
+JARS = [f"{LIB}/iceberg-spark-runtime.jar", f"{LIB}/iceberg-hive-runtime.jar"]
+faltan = [j for j in JARS if not os.path.exists(j)]
+if faltan:
+    sys.exit(f"No se encontraron {faltan}. Revise: ls {LIB} | grep -i iceberg")
+print("Jars de Iceberg:", JARS)
+
 spark = (SparkSession.builder.appName("telco-demo-iceberg")
+         .config("spark.jars", ",".join(JARS))
          .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
          .config("spark.sql.catalog.spark_catalog", "org.apache.iceberg.spark.SparkSessionCatalog")
          .config("spark.sql.catalog.spark_catalog.type", "hive")

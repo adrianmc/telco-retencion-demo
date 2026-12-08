@@ -12,3 +12,7 @@ streamlit>=1.50
 openpyxl>=3.1
 requests>=2.31
 openai>=1.40
+
+# Compatibilidad con el runtime de CAI: mlflow-skinny exige packaging<25.
+# No fijar protobuf ni requests: el runtime ya trae las versiones que pide raz-client (acceso a S3 con Ranger).
+packaging<25
