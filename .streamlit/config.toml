@@ -1,0 +1,13 @@
+# Tema de la Application (paleta Cloudera). Streamlit lo lee desde la carpeta de trabajo (/home/cdsw).
+[theme]
+primaryColor = "#5555F9"
+backgroundColor = "#F5F5FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1B1A33"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+maxUploadSize = 50

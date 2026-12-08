@@ -1,0 +1,8 @@
+# Los datos y modelos se generan en CAI con pipeline/run_all.py (no se versionan)
+data/
+modelos/
+exports/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env

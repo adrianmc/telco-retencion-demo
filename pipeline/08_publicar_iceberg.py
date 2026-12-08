@@ -1,0 +1,45 @@
+"""Paso 8 (opcional pero recomendado): publica las tablas como Iceberg en el lago.
+
+Por qué: en la demo se muestra que el Cliente 360 y los scores viven en el lago
+como tablas Iceberg gobernadas (Ranger, Atlas) y se consultan desde Hue con
+Impala. La app sigue leyendo los Parquet del proyecto para responder rápido.
+
+Requisitos: sesión de CAI con Spark habilitado (Spark 3 runtime addon) y la
+conexión Spark del ambiente. Ver GUIA_CONSTRUCCION.md, Fase 3.
+Uso: python pipeline/08_publicar_iceberg.py  (variable DEMO_DB para cambiar la base, por defecto telco_demo)
+"""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from retencion import datos
+
+DB = os.environ.get("DEMO_DB", "telco_demo")
+TABLAS = ["perfil_clientes", "uso_mensual", "recargas", "tickets_falla", "campana_piloto",
+          "cliente_360", "scores_clientes", "mensajes_app"]
+
+from pyspark.sql import SparkSession
+
+spark = (SparkSession.builder.appName("telco-demo-iceberg")
+         .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
+         .config("spark.sql.catalog.spark_catalog", "org.apache.iceberg.spark.SparkSessionCatalog")
+         .config("spark.sql.catalog.spark_catalog.type", "hive")
+         .getOrCreate())
+
+spark.sql(f"CREATE DATABASE IF NOT EXISTS {DB}")
+for t in TABLAS:
+    if not datos.ruta(t).exists():
+        print(f"  (se omite {t}: no existe)")
+        continue
+    pdf = datos.leer(t)
+    for c in pdf.select_dtypes(include=["datetime64[ns]"]).columns:
+        pdf[c] = pdf[c].dt.strftime("%Y-%m-%d")
+    sdf = spark.createDataFrame(pdf)
+    (sdf.writeTo(f"{DB}.{t}").using("iceberg")
+        .tableProperty("write.parquet.compression-codec", "zstd").createOrReplace())
+    print(f"  {DB}.{t}: {sdf.count():,} filas")
+
+spark.sql(f"SHOW TABLES IN {DB}").show(truncate=False)
+spark.stop()
