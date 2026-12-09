@@ -160,11 +160,29 @@ Si el paso 06 no muestra esos 6 segmentos, **no sigas**: revisa que se ejecutaro
 
 **Para qué:** el LLM redacta los mensajes de la app (pantalla 4) y es el cerebro del agente (pantalla 3). El modelo causal decide qué oferta; el LLM solo redacta.
 
-1. Consola > **Cloudera AI** > **AI Inference** (o **Model Endpoints**) > clic en tu endpoint de Llama 3.1 Instruct.
+Requisitos ya listos: compute cluster por defecto, compute cluster adicional, AI Registry y servicio de AI Inference con un grupo de nodos GPU, todo en el mismo ambiente.
+
+### 6.1 Importar el modelo desde el Model Hub al AI Registry
+1. Consola > **Cloudera AI** > menú izquierdo **Model Hub** (bajo **AI Hub**).
+2. Busca `Llama 3.1 8B Instruct` (fuente NVIDIA NGC / NIM) > **Import**.
+3. **Select Registry:** el AI Registry del ambiente.
+4. **Perfil / Optimization profile:** elige uno que corra en **1 GPU** del tipo de tu grupo de nodos (por ejemplo, perfil para A10G con `tp1` si el grupo es `g5.xlarge`). Si eliges un perfil de 2 GPU (`tp2`) y el grupo solo tiene 1 GPU por nodo, el endpoint se queda en Pending para siempre.
+5. **Import**. Sigue el avance en **Registered Models** hasta que la versión diga **READY** (descarga de varios GB; 15 a 40 min).
+
+### 6.2 Crear el endpoint
+1. **Cloudera AI** > **Model Endpoints** (bajo **Deployments**) > **Create Endpoint**.
+2. **Environment & Inference Service:** tu ambiente y tu servicio de AI Inference.
+3. **Name:** `llama-telco`.
+4. **Model:** AI Registry > `Llama 3.1 8B Instruct` > la versión READY.
+5. **Recursos:** **GPU = 1**, réplicas mínimo 1 y máximo 1 (con mínimo 0 el primer mensaje de la demo tardaría minutos en despertar el modelo).
+6. **Create**. Espera el estado **Running** (el nodo GPU arranca y carga el modelo: 10 a 30 min).
+
+### 6.3 Conectar el kit al endpoint
+1. **Model Endpoints** > `llama-telco` > detalles del endpoint.
 2. Copia:
    - **Endpoint URL**: termina en `/v1/chat/completions`. Quita las dos últimas partes y quédate con la URL **hasta `/v1`**.
    - **Model ID / Model name**: por ejemplo `meta/llama-3.1-8b-instruct` (cópialo tal cual lo muestra la pantalla).
-3. En el proyecto: **Project Settings > Advanced > Environment Variables** y agrega:
+3. En el proyecto `telco-retencion-demo`: **Project Settings > Advanced > Environment Variables** y agrega:
 
 | Variable | Valor |
 |---|---|
