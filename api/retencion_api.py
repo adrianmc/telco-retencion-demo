@@ -177,11 +177,21 @@ ACCIONES = {"resumen": resumen, "top_riesgo": top_riesgo, "cliente": cliente, "c
 
 
 def predecir(args):
-    """Punto de entrada del Model de Cloudera AI."""
-    accion = (args or {}).get("accion", "")
-    if accion not in ACCIONES:
-        return {"ok": False, "error": f"accion desconocida '{accion}'", "acciones": list(ACCIONES)}
+    """Punto de entrada del Model de Cloudera AI.
+
+    Siempre devuelve JSON nativo: cualquier tipo de numpy/pandas se convierte (default=str),
+    y cualquier error se devuelve con su traceback en lugar de romper la respuesta del Model.
+    """
+    import json
+    import traceback
     try:
-        return {"ok": True, "accion": accion, "resultado": ACCIONES[accion](args)}
+        if isinstance(args, str):  # algunos clientes envían el JSON como texto
+            args = json.loads(args)
+        accion = (args or {}).get("accion", "")
+        if accion not in ACCIONES:
+            out = {"ok": False, "error": f"accion desconocida '{accion}'", "acciones": list(ACCIONES)}
+        else:
+            out = {"ok": True, "accion": accion, "resultado": ACCIONES[accion](args)}
     except Exception as e:  # el agente recibe el error en texto y puede reintentar
-        return {"ok": False, "accion": accion, "error": str(e)}
+        out = {"ok": False, "error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-1500:]}
+    return json.loads(json.dumps(out, default=str, ensure_ascii=False))
