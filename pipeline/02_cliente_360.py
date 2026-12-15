@@ -4,10 +4,15 @@ Por qué: los modelos no ven tablas sueltas; ven una fila por cliente con todo
 lo que se sabe de él (contrato, uso, tendencia, recargas, fallas, app).
 Es la misma lógica que en producción correría sobre las tablas Iceberg del lago.
 """
+import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    _RAIZ = Path(__file__).resolve().parents[1]
+except NameError:  # Models, Jobs y Applications de Cloudera AI ejecutan el archivo en un kernel sin __file__
+    _RAIZ = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw"))
+sys.path.insert(0, str(_RAIZ))
 
 import numpy as np
 import pandas as pd

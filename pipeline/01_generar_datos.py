@@ -13,10 +13,15 @@ Tablas que produce (Parquet en data/):
   historial_churn   quién se fue en 90 días entre los que no estuvieron en el piloto
   verdad_simulador  efecto real de cada oferta (solo para validar, no lo ven los modelos)
 """
+import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    _RAIZ = Path(__file__).resolve().parents[1]
+except NameError:  # Models, Jobs y Applications de Cloudera AI ejecutan el archivo en un kernel sin __file__
+    _RAIZ = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw"))
+sys.path.insert(0, str(_RAIZ))
 
 import numpy as np
 import pandas as pd

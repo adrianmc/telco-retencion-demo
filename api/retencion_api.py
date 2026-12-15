@@ -12,11 +12,16 @@ Entrada (JSON), un campo "accion" y sus parámetros:
   {"accion": "campana", "presupuesto": 20000000, "ofertas": ["bono", "descuento"], "linea": "Pospago", "top_n": 10}
   {"accion": "mensaje", "cliente_id": "C0000002"}
 """
+import os
 import sys
 from pathlib import Path
 from urllib.parse import urlencode
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    _RAIZ = Path(__file__).resolve().parents[1]
+except NameError:  # Models, Jobs y Applications de Cloudera AI ejecutan el archivo en un kernel sin __file__
+    _RAIZ = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw"))
+sys.path.insert(0, str(_RAIZ))
 
 import numpy as np
 

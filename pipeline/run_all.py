@@ -3,6 +3,7 @@
 Uso en una sesión o Job de CAI:  python pipeline/run_all.py
 Tiempo aproximado con 4 vCPU / 16 GB: 4 a 6 minutos (el paso 5 es el más largo).
 """
+import os
 import subprocess
 import sys
 import time
@@ -10,7 +11,10 @@ from pathlib import Path
 
 PASOS = ["01_generar_datos", "02_cliente_360", "03_modelo_churn", "04_modelo_clv",
          "05_modelo_uplift", "06_scoring", "07_mensajes"]
-aqui = Path(__file__).resolve().parent
+try:
+    aqui = Path(__file__).resolve().parent
+except NameError:  # como Job de Cloudera AI corre en un kernel sin __file__
+    aqui = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw")) / "pipeline"
 for p in PASOS:
     t0 = time.time()
     print(f"\n===== {p} =====", flush=True)

@@ -15,11 +15,16 @@ Reglas del método:
     se entrena con el 100% de los datos del piloto.
   - .flatten() en todas las llamadas a .effect().
 """
+import os
 import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    _RAIZ = Path(__file__).resolve().parents[1]
+except NameError:  # Models, Jobs y Applications de Cloudera AI ejecutan el archivo en un kernel sin __file__
+    _RAIZ = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw"))
+sys.path.insert(0, str(_RAIZ))
 
 import joblib
 import numpy as np

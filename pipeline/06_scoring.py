@@ -3,10 +3,15 @@
 Por qué: la app, la API y el agente leen una sola tabla ya calculada. Así la
 demo responde en milisegundos y nadie reentrena nada en vivo.
 """
+import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    _RAIZ = Path(__file__).resolve().parents[1]
+except NameError:  # Models, Jobs y Applications de Cloudera AI ejecutan el archivo en un kernel sin __file__
+    _RAIZ = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw"))
+sys.path.insert(0, str(_RAIZ))
 
 from retencion import config, datos, segmentos
 

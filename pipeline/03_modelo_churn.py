@@ -4,10 +4,15 @@ Por qué: el churn dice QUIÉN se va, y alimenta la supervivencia del CLV.
 Ojo: no dice si una oferta lo retiene; eso lo responde el modelo causal (paso 5).
 Se entrena con clientes que NO estuvieron en la campaña piloto (sin tratamiento).
 """
+import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    _RAIZ = Path(__file__).resolve().parents[1]
+except NameError:  # Models, Jobs y Applications de Cloudera AI ejecutan el archivo en un kernel sin __file__
+    _RAIZ = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw"))
+sys.path.insert(0, str(_RAIZ))
 
 import joblib
 import lightgbm as lgb

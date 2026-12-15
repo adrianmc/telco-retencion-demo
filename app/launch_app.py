@@ -8,7 +8,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-app = Path(__file__).resolve().parent / "app.py"
+try:
+    app = Path(__file__).resolve().parent / "app.py"
+except NameError:  # las Applications de Cloudera AI ejecutan el script en un kernel sin __file__
+    app = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw")) / "app" / "app.py"
 puerto = os.environ.get("CDSW_APP_PORT", "8100")
 subprocess.run([
     sys.executable, "-m", "streamlit", "run", str(app),

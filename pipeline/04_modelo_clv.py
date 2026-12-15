@@ -11,10 +11,15 @@ Dos métodos para clv_24m, porque el negocio es distinto:
     BG/NBD (cuántas recargas hará) + Gamma-Gamma (de qué monto), librería lifetimes.
     Si lifetimes fallara en el runtime, se usa la fórmula contractual como respaldo y se avisa.
 """
+import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    _RAIZ = Path(__file__).resolve().parents[1]
+except NameError:  # Models, Jobs y Applications de Cloudera AI ejecutan el archivo en un kernel sin __file__
+    _RAIZ = Path(os.environ.get("DEMO_RAIZ", "/home/cdsw"))
+sys.path.insert(0, str(_RAIZ))
 
 import numpy as np
 import pandas as pd
