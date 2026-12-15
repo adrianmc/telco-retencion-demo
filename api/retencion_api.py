@@ -25,6 +25,32 @@ sys.path.insert(0, str(_RAIZ))
 
 import numpy as np
 
+
+def _asegurar_pyarrow():
+    """Garantiza pyarrow (lectura de Parquet) en el contenedor del Model.
+
+    El build del Model no incluye las librerías instaladas en el proyecto. cdsw-build.sh las
+    instala, pero si el build script no se configuró o no aplicó, se instala aquí al arrancar.
+    """
+    try:
+        import pyarrow  # noqa: F401
+        return
+    except ImportError:
+        pass
+    import importlib
+    import site
+    import subprocess
+    print("pyarrow no está en el contenedor del Model: instalando...")
+    base = [sys.executable, "-m", "pip", "install", "--quiet", "pyarrow>=14"]
+    if subprocess.call(base + ["--user"]) != 0:  # --user falla en entornos virtuales
+        subprocess.check_call(base)
+    site.addsitedir(site.getusersitepackages())
+    importlib.invalidate_caches()
+    import pyarrow  # noqa: F401
+
+
+_asegurar_pyarrow()
+
 from retencion import config, datos, explicar, mensajes, optimizador
 
 DF = datos.leer("scores_clientes")
