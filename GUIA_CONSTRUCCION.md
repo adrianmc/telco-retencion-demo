@@ -218,10 +218,11 @@ Requisitos ya listos: compute cluster por defecto, compute cluster adicional, AI
      ```
      {"accion": "cliente", "nombre": "Laura"}
      ```
+   - **Root Directory:** vacío. **Build Script Path:** `cdsw-build.sh` (instala las librerías de la API: el build no incluye las del proyecto).
    - **Runtime:** el mismo del proyecto.
    - **Resource Profile:** 2 vCPU / 8 GiB · **Replicas:** 1
    - **Enable Authentication:** viene activado por defecto. Para la demo puedes dejarlo activado (más seguro) o desactivarlo (menos pasos). Ver punto 5.
-3. Clic **Deploy Model**. El build copia los archivos del proyecto, **incluida la carpeta `data/`**; por eso la Fase 4 debe estar terminada antes.
+3. Clic **Deploy Model**. El build toma una foto del proyecto **respetando `.gitignore`**: de `data/` solo incluye `scores_clientes.parquet` y `mensajes_app.parquet`, que es lo que usa la API. Por eso la Fase 4 (y la 6, para los mensajes) deben estar terminadas antes, y cada vez que regeneres datos hay que hacer **Deploy New Build**.
 4. Cuando el estado sea **Deployed**, entra a la pestaña **Test**, deja el Example Input y clic **Test**. Debe responder `"segmento": "Persuadible"` y `"mejor_oferta": "Bono 20 GB"`.
 5. Datos que necesitarás en la Fase 9:
    - **URL del endpoint**: en el Overview del Model, la URL que termina en `/model`.

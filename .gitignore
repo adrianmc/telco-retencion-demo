@@ -1,5 +1,9 @@
-# Los datos y modelos se generan en CAI con pipeline/run_all.py (no se versionan)
-data/
+# Los datos y modelos se generan en CAI con pipeline/run_all.py.
+# OJO: el build de un Model de CAI respeta este archivo. La API necesita estas dos tablas,
+# por eso se excluye todo data/ menos ellas. (Nunca se suben a GitHub porque solo existen en CAI.)
+data/*
+!data/scores_clientes.parquet
+!data/mensajes_app.parquet
 modelos/
 exports/
 __pycache__/
