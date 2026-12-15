@@ -6,3 +6,11 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .env
+
+# Credenciales de la CLI de CDP: en CAI el home (/home/cdsw) es la raíz del repositorio. NUNCA subirlas.
+.cdp/
+.local/
+.cache/
+.ipython/
+.jupyter/
+.bash_history

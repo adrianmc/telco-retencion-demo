@@ -162,6 +162,8 @@ Si el paso 06 no muestra esos 6 segmentos, **no sigas**: revisa que se ejecutaro
 
 Requisitos ya listos: compute cluster por defecto, compute cluster adicional, AI Registry y servicio de AI Inference con un grupo de nodos GPU, todo en el mismo ambiente.
 
+**Roles (si no, el Import da "Failed to fetch" y la pestaña Network del navegador muestra 403):** tu usuario necesita **EnvironmentUser** y **MLAdmin** (o MLUser) en el ambiente del AI Registry. Management Console > Environments > tu ambiente > **Actions > Manage Access** > tu usuario > marcar ambos > **Update Roles** > **Actions > Synchronize Users** > cerrar sesión y volver a entrar. No es un tema de red ni de security groups.
+
 ### 6.1 Importar el modelo desde el Model Hub al AI Registry
 1. Consola > **Cloudera AI** > menú izquierdo **Model Hub** (bajo **AI Hub**).
 2. Busca `Llama 3.1 8B Instruct` (fuente NVIDIA NGC / NIM) > **Import**.
@@ -189,7 +191,10 @@ Requisitos ya listos: compute cluster por defecto, compute cluster adicional, AI
 | `LLM_BASE_URL` | la URL hasta `/v1` |
 | `LLM_MODELO` | el Model ID |
 
-   No hace falta token: dentro de sesiones y Applications de CAI el JWT está en `/tmp/jwt` y el código lo lee solo.
+   **Token:** AI Inference acepta el JWT de workload de la CLI de CDP (el `/tmp/jwt` de la sesión puede dar 401). Configura la CLI una vez en el proyecto y el código genera y renueva el token solo:
+   - Consola > tu usuario > **Profile** > **Access Keys** > **Generate Access Key**.
+   - [CAI Terminal]: `pip install -q cdpcli` y luego `cdp configure` (Access Key ID, Private Key, región `us-west-1`, endpoint vacío).
+   - Las credenciales quedan en `/home/cdsw/.cdp/`, que está en `.gitignore`: nunca las subas al repositorio.
 4. Reinicia la sesión (las variables se leen al arrancar) y en [CAI Terminal]:
    ```
    python pipeline/07_mensajes.py

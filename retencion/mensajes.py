@@ -64,10 +64,39 @@ def plantilla(c: dict) -> dict:
             "boton": ""}
 
 
+_CACHE = {"token": "", "vence": 0.0}
+
+
+def _token_cli() -> str:
+    """JWT de workload con la CLI de CDP (el que acepta AI Inference). Se cachea 45 min; dura 60."""
+    import subprocess
+    import time
+    if _CACHE["token"] and time.time() < _CACHE["vence"]:
+        return _CACHE["token"]
+    try:
+        r = subprocess.run(["cdp", "iam", "generate-workload-auth-token", "--workload-name", "DE"],
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode == 0:
+            _CACHE["token"] = json.loads(r.stdout)["token"]
+            _CACHE["vence"] = time.time() + 45 * 60
+            return _CACHE["token"]
+        print(f"AVISO token CLI: {r.stderr.strip()[:200]}")
+    except Exception as e:
+        print(f"AVISO token CLI: {e}")
+    return ""
+
+
 def _token() -> str:
-    """Token para AI Inference: variable LLM_TOKEN o, dentro de Cloudera AI, el JWT del workload en /tmp/jwt."""
+    """Token para AI Inference, en este orden:
+    1. variable LLM_TOKEN (si se define a mano);
+    2. JWT de la CLI de CDP (requiere 'cdp configure' una vez en el proyecto);
+    3. JWT del workload en /tmp/jwt (en algunos ambientes AI Inference lo rechaza con 401).
+    """
     if config.LLM_TOKEN:
         return config.LLM_TOKEN
+    t = _token_cli()
+    if t:
+        return t
     try:
         with open("/tmp/jwt") as f:
             return json.load(f)["access_token"]
