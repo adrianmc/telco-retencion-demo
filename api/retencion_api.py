@@ -35,13 +35,13 @@ def _asegurar_pyarrow():
     try:
         import pyarrow  # noqa: F401
         return
-    except ImportError:
+    except ImportError:  # ausente, o una versión que exige NumPy 2 (el runtime trae 1.26)
         pass
     import importlib
     import site
     import subprocess
     print("pyarrow no está en el contenedor del Model: instalando...")
-    base = [sys.executable, "-m", "pip", "install", "--quiet", "pyarrow>=14"]
+    base = [sys.executable, "-m", "pip", "install", "--quiet", "--force-reinstall", "--no-deps", "pyarrow>=15,<19"]  # <19: compatible con NumPy 1.26 del runtime
     if subprocess.call(base + ["--user"]) != 0:  # --user falla en entornos virtuales
         subprocess.check_call(base)
     site.addsitedir(site.getusersitepackages())
