@@ -6,6 +6,7 @@ calcula cifras por su cuenta, solo pide resultados a los modelos ya entrenados.
 Configuración en Cloudera AI > Model Deployments:
   File: api/retencion_api.py      Function: predecir
 Entrada (JSON), un campo "accion" y sus parámetros:
+  {"accion": "ping"}   (diagnóstico, no toca los datos)
   {"accion": "resumen", "linea": "Pospago"}
   {"accion": "top_riesgo", "linea": "Pospago", "n": 10}
   {"accion": "cliente", "cliente_id": "C0000002"}   o   {"accion": "cliente", "nombre": "Laura"}
@@ -14,6 +15,7 @@ Entrada (JSON), un campo "accion" y sus parámetros:
 """
 import os
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -51,12 +53,20 @@ def _asegurar_pyarrow():
 
 _asegurar_pyarrow()
 
+def _log(msg):
+    """Traza visible en Model Deployments > Logs (flush inmediato para ver dónde se detiene)."""
+    print(f"[retencion-api] {time.strftime('%H:%M:%S')} {msg}", flush=True)
+
+
+_t0 = time.time()
+_log("cargando librerías")
 from retencion import config, datos, explicar, mensajes, optimizador
 
 DF = datos.leer("scores_clientes")
 # Mensajes ya redactados por el LLM en el paso 7 (en la sesión, donde el token /tmp/jwt existe)
 MSJ = datos.leer("mensajes_app").set_index("cliente_id") if datos.ruta("mensajes_app").exists() else None
 NOMBRE_OFERTA = {k: v["nombre"] for k, v in config.OFERTAS.items()}
+_log(f"API lista: {len(DF):,} clientes, {0 if MSJ is None else len(MSJ)} mensajes, {time.time() - _t0:.1f} s")
 
 
 def _num(x, dec=0):
@@ -173,7 +183,12 @@ def mensaje(args):
             "oferta": NOMBRE_OFERTA.get(c["mejor_oferta"], "Sin oferta"), **texto}
 
 
-ACCIONES = {"resumen": resumen, "top_riesgo": top_riesgo, "cliente": cliente, "campana": campana, "mensaje": mensaje}
+def ping(args):
+    """Diagnóstico: responde sin tocar los datos. Si esto falla, el problema es la réplica, no el código."""
+    return {"pong": True, "clientes_cargados": int(len(DF))}
+
+
+ACCIONES = {"ping": ping, "resumen": resumen, "top_riesgo": top_riesgo, "cliente": cliente, "campana": campana, "mensaje": mensaje}
 
 
 def predecir(args):
@@ -184,6 +199,8 @@ def predecir(args):
     """
     import json
     import traceback
+    t = time.time()
+    _log(f"petición recibida: {str(args)[:200]}")
     try:
         if isinstance(args, str):  # algunos clientes envían el JSON como texto
             args = json.loads(args)
@@ -194,4 +211,5 @@ def predecir(args):
             out = {"ok": True, "accion": accion, "resultado": ACCIONES[accion](args)}
     except Exception as e:  # el agente recibe el error en texto y puede reintentar
         out = {"ok": False, "error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-1500:]}
+    _log(f"respuesta ok={out['ok']} en {time.time() - t:.2f} s")
     return json.loads(json.dumps(out, default=str, ensure_ascii=False))
