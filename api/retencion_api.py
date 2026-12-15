@@ -15,7 +15,6 @@ Entrada (JSON), un campo "accion" y sus parámetros:
 """
 import os
 import sys
-import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -28,45 +27,17 @@ sys.path.insert(0, str(_RAIZ))
 import numpy as np
 
 
-def _asegurar_pyarrow():
-    """Garantiza pyarrow (lectura de Parquet) en el contenedor del Model.
+import pandas as pd  # noqa: E402
 
-    El build del Model no incluye las librerías instaladas en el proyecto. cdsw-build.sh las
-    instala, pero si el build script no se configuró o no aplicó, se instala aquí al arrancar.
-    """
-    try:
-        import pyarrow  # noqa: F401
-        return
-    except ImportError:  # ausente, o una versión que exige NumPy 2 (el runtime trae 1.26)
-        pass
-    import importlib
-    import site
-    import subprocess
-    print("pyarrow no está en el contenedor del Model: instalando...")
-    base = [sys.executable, "-m", "pip", "install", "--quiet", "--force-reinstall", "--no-deps", "pyarrow>=15,<19"]  # <19: compatible con NumPy 1.26 del runtime
-    if subprocess.call(base + ["--user"]) != 0:  # --user falla en entornos virtuales
-        subprocess.check_call(base)
-    site.addsitedir(site.getusersitepackages())
-    importlib.invalidate_caches()
-    import pyarrow  # noqa: F401
+from retencion import config, explicar, mensajes, optimizador  # noqa: E402
 
-
-_asegurar_pyarrow()
-
-def _log(msg):
-    """Traza visible en Model Deployments > Logs (flush inmediato para ver dónde se detiene)."""
-    print(f"[retencion-api] {time.strftime('%H:%M:%S')} {msg}", flush=True)
-
-
-_t0 = time.time()
-_log("cargando librerías")
-from retencion import config, datos, explicar, mensajes, optimizador
-
-DF = datos.leer("scores_clientes")
-# Mensajes ya redactados por el LLM en el paso 7 (en la sesión, donde el token /tmp/jwt existe)
-MSJ = datos.leer("mensajes_app").set_index("cliente_id") if datos.ruta("mensajes_app").exists() else None
+# El Model lee CSV comprimido (api/datos/, generado con api/preparar_datos_api.py):
+# sin pyarrow y sin librerías de la sesión, igual que el endpoint que funcionó en la SIB.
+_DATOS_API = _RAIZ / "api" / "datos"
+DF = pd.read_csv(_DATOS_API / "scores_clientes.csv.gz", keep_default_na=False, na_values=[""])
+_msj = _DATOS_API / "mensajes_app.csv.gz"
+MSJ = pd.read_csv(_msj, dtype=str, keep_default_na=False).set_index("cliente_id") if _msj.exists() else None
 NOMBRE_OFERTA = {k: v["nombre"] for k, v in config.OFERTAS.items()}
-_log(f"API lista: {len(DF):,} clientes, {0 if MSJ is None else len(MSJ)} mensajes, {time.time() - _t0:.1f} s")
 
 
 def _num(x, dec=0):
@@ -199,8 +170,6 @@ def predecir(args):
     """
     import json
     import traceback
-    t = time.time()
-    _log(f"petición recibida: {str(args)[:200]}")
     try:
         if isinstance(args, str):  # algunos clientes envían el JSON como texto
             args = json.loads(args)
@@ -211,5 +180,4 @@ def predecir(args):
             out = {"ok": True, "accion": accion, "resultado": ACCIONES[accion](args)}
     except Exception as e:  # el agente recibe el error en texto y puede reintentar
         out = {"ok": False, "error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-1500:]}
-    _log(f"respuesta ok={out['ok']} en {time.time() - t:.2f} s")
     return json.loads(json.dumps(out, default=str, ensure_ascii=False))

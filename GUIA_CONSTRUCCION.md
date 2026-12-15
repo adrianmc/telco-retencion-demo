@@ -208,8 +208,12 @@ Requisitos ya listos: compute cluster por defecto, compute cluster adicional, AI
 
 **Para qué:** el agente no toca datos ni modelos directamente. Llama a esta API, que responde con cifras calculadas por los modelos. Así ninguna cifra la inventa el LLM.
 
-1. En el proyecto: menú izquierdo **Model Deployments** > **New Model**.
-2. Llena:
+1. En la Terminal de la sesión, prepara los datos de la API (CSV comprimido en `api/datos/`, que el build sí incluye). El Model no usa pyarrow ni las librerías de la sesión, igual que el endpoint de la SIB:
+   ```
+   python api/preparar_datos_api.py
+   ```
+   Debe imprimir `OK scores_clientes: 250,000 filas` y `OK mensajes_app: 56 filas`. Repite este paso cada vez que corras el pipeline o el paso 07.
+2. En el proyecto: menú izquierdo **Model Deployments** > **New Model** y llena:
    - **Name:** `retencion-api`
    - **Description:** `API de retencion: resumen, cliente, campana, mensaje`
    - **File:** `api/retencion_api.py`
@@ -218,11 +222,11 @@ Requisitos ya listos: compute cluster por defecto, compute cluster adicional, AI
      ```
      {"accion": "cliente", "nombre": "Laura"}
      ```
-   - **Root Directory:** vacío. **Build Script Path:** `cdsw-build.sh` (instala las librerías de la API: el build no incluye las del proyecto).
+   - **Root Directory:** vacío. **Build Script Path:** vacío (la API solo usa pandas y numpy del runtime).
    - **Runtime:** el mismo del proyecto.
    - **Resource Profile:** 2 vCPU / 8 GiB · **Replicas:** 1
    - **Enable Authentication:** viene activado por defecto. Para la demo puedes dejarlo activado (más seguro) o desactivarlo (menos pasos). Ver punto 5.
-3. Clic **Deploy Model**. El build toma una foto del proyecto **respetando `.gitignore`**: de `data/` solo incluye `scores_clientes.parquet` y `mensajes_app.parquet`, que es lo que usa la API. Por eso la Fase 4 (y la 6, para los mensajes) deben estar terminadas antes, y cada vez que regeneres datos hay que hacer **Deploy New Build**.
+3. Clic **Deploy Model**. El build toma una foto del proyecto **respetando `.gitignore`** (no incluye `data/` ni `.local/`); por eso la API lee `api/datos/`. Cada vez que regeneres datos: paso 1 y **Deploy New Build**.
 4. Cuando el estado sea **Deployed**, entra a la pestaña **Test**, deja el Example Input y clic **Test**. Debe responder `"segmento": "Persuadible"` y `"mejor_oferta": "Bono 20 GB"`.
 5. Datos que necesitarás en la Fase 9:
    - **URL del endpoint**: en el Overview del Model, la URL que termina en `/model`.
