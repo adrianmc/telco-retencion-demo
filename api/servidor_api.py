@@ -33,10 +33,23 @@ class Manejador(BaseHTTPRequestHandler):
     def do_GET(self):  # prueba rápida desde el navegador
         self._responder(200, {"success": True, "response": _api.predecir({"accion": "ping"})})
 
+    def _leer_cuerpo(self):
+        # El gateway de CAI (istio-envoy) reenvía el cuerpo en bloques (chunked), sin Content-Length
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+            partes = []
+            while True:
+                tam = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
+                if tam == 0:
+                    self.rfile.readline()  # línea vacía final
+                    break
+                partes.append(self.rfile.read(tam))
+                self.rfile.readline()  # CRLF al final de cada bloque
+            return b"".join(partes)
+        return self.rfile.read(int(self.headers.get("Content-Length", 0)))
+
     def do_POST(self):
         try:
-            largo = int(self.headers.get("Content-Length", 0))
-            cuerpo = json.loads(self.rfile.read(largo) or b"{}")
+            cuerpo = json.loads(self._leer_cuerpo() or b"{}")
             pedido = cuerpo.get("request", cuerpo) if isinstance(cuerpo, dict) else cuerpo
             self._responder(200, {"success": True, "response": _api.predecir(pedido)})
         except Exception as e:
