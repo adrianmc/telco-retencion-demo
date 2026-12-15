@@ -8,8 +8,11 @@ Solo usa la librería estándar de Python más pandas/numpy.
 import importlib.util
 import json
 import os
+from urllib.parse import parse_qs, urlparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+VERSION = "servidor-api v3"
 
 try:
     _RAIZ = Path(__file__).resolve().parents[1]
@@ -30,8 +33,14 @@ class Manejador(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(datos)
 
-    def do_GET(self):  # prueba rápida desde el navegador
-        self._responder(200, {"success": True, "response": _api.predecir({"accion": "ping"})})
+    def _pedido_de_url(self):
+        # Alternativa al cuerpo: ?request={"accion":"cliente","nombre":"Laura"}
+        q = parse_qs(urlparse(self.path).query).get("request")
+        return json.loads(q[0]) if q else None
+
+    def do_GET(self):  # prueba desde el navegador; sin ?request= responde ping
+        pedido = self._pedido_de_url() or {"accion": "ping"}
+        self._responder(200, {"success": True, "version": VERSION, "response": _api.predecir(pedido)})
 
     def _leer_cuerpo(self):
         # El gateway de CAI (istio-envoy) reenvía el cuerpo en bloques (chunked), sin Content-Length
@@ -49,9 +58,16 @@ class Manejador(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            cuerpo = json.loads(self._leer_cuerpo() or b"{}")
+            crudo = self._leer_cuerpo()
+            cuerpo = json.loads(crudo or b"{}")
             pedido = cuerpo.get("request", cuerpo) if isinstance(cuerpo, dict) else cuerpo
-            self._responder(200, {"success": True, "response": _api.predecir(pedido)})
+            pedido = pedido or self._pedido_de_url() or {}
+            salida = {"success": True, "version": VERSION, "response": _api.predecir(pedido)}
+            if not pedido:  # diagnóstico: qué llegó realmente desde el gateway
+                salida["diagnostico"] = {"bytes_cuerpo": len(crudo), "ruta": self.path,
+                                         "encabezados": {k: v for k, v in self.headers.items()
+                                                         if k.lower() not in ("authorization", "cookie")}}
+            self._responder(200, salida)
         except Exception as e:
             self._responder(400, {"success": False, "error": f"{type(e).__name__}: {e}"})
 
