@@ -16,12 +16,15 @@ from . import config
 REGLAS = """Eres redactor de la app de una operadora móvil en República Dominicana.
 Escribe UN mensaje corto para la pantalla de inicio de la app de un cliente.
 Reglas obligatorias:
-- Español neutro dominicano, tono cercano y respetuoso, sin emojis.
+- Español dominicano neutro, tuteo (tú), tono cercano y respetuoso, sin emojis.
 - Usa solo el primer nombre del cliente.
-- Si hay oferta, menciónala exactamente como se indica; no inventes precios, plazos ni condiciones.
-- Si NO hay oferta, no ofrezcas descuentos ni regalos.
+- Si hay oferta, el título DEBE nombrar la oferta tal como se indica (por ejemplo "20 GB extra" o "20% más en tus recargas"). No inventes precios, plazos ni condiciones.
+- Si NO hay oferta, no ofrezcas descuentos, regalos ni datos gratis.
+- Si el cliente lleva años con la empresa, agradece su tiempo; nunca le des la bienvenida como si fuera nuevo.
 - Nunca menciones a otras compañías, portabilidad, riesgo de que se vaya, ni datos personales (cédula, teléfono, provincia).
 - Título de máximo 8 palabras; cuerpo de máximo 25 palabras; botón de máximo 3 palabras (vacío si no hay acción).
+Ejemplo con oferta "Bono 20 GB" para Ana, 3 años, datos al límite:
+{"titulo": "Ana, 20 GB extra para ti", "cuerpo": "Gracias por tus 3 años con nosotros. Este mes te regalamos 20 GB para que no te quedes sin datos.", "boton": "Activar 20 GB"}
 Responde SOLO con JSON: {"titulo": "...", "cuerpo": "...", "boton": "..."}"""
 
 
@@ -30,7 +33,10 @@ def _contexto(c: dict) -> str:
     oferta = c.get("mejor_oferta", "ninguna")
     seg = c.get("segmento", "Leal")
     if oferta in config.OFERTAS:
-        indicacion = f"Oferta a comunicar: {config.OFERTAS[oferta]['nombre']}."
+        detalle = {"bono": "Bono de 20 GB extra este mes, sin costo",
+                   "descuento": "Recargas con 20% más de saldo durante 3 meses",
+                   "equipo": "Upgrade de equipo disponible en su plan"}[oferta]
+        indicacion = f"Oferta a comunicar: {detalle}."
     elif seg == "Leal":
         indicacion = "Sin oferta de retención. Agradece su preferencia y sugiere un paquete o servicio de la app."
     else:
@@ -122,8 +128,13 @@ def generar(c: dict, usar_llm: bool = True) -> dict:
             out = json.loads(m.group(0))
             if all(k in out for k in ("titulo", "cuerpo")):
                 out.setdefault("boton", "")
-                if c.get("mejor_oferta", "ninguna") not in config.OFERTAS and re.search(r"descuento|gratis|regal", out["cuerpo"], re.I):
+                texto = f"{out['titulo']} {out['cuerpo']}"
+                oferta = c.get("mejor_oferta", "ninguna")
+                if oferta not in config.OFERTAS and re.search(r"descuento|gratis|regal|20 ?GB|20 ?%", texto, re.I):
                     raise ValueError("el LLM ofreció algo a un cliente sin oferta")
+                clave = {"bono": r"20 ?GB", "descuento": r"20 ?%", "equipo": r"equipo"}.get(oferta)
+                if clave and not re.search(clave, texto, re.I):
+                    raise ValueError("el LLM no mencionó la oferta")
                 return {**out, "fuente": "llm"}
         except Exception as e:  # la demo sigue con plantilla
             print(f"AVISO LLM: {e}")
