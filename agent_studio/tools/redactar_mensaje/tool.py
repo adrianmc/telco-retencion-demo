@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 
 class UserParameters(BaseModel):
     """Configuración que el agente NO decide (se llena una vez en Agent Studio)."""
-    model_url: str = Field(description="URL del endpoint del Model retencion-api, ej. https://modelservice.<dominio>/model")
-    access_key: str = Field(description="Access Key del Model retencion-api")
-    api_token: Optional[str] = Field(default=None, description="Model API Key (Bearer). Vacío si el Model se desplegó sin autenticación")
+    model_url: str = Field(description="URL de la API de retención (Application retencion-api-app), ej. https://retencionapi.<dominio>/")
+    access_key: str = Field(description="Access Key (solo si la API es un Model; con la Application, cualquier valor)")
+    api_token: Optional[str] = Field(default=None, description="API key del workbench con audiencia Application (Bearer)")
 
 
 def _llamar_api(config: UserParameters, request: dict) -> str:

@@ -49,9 +49,9 @@ Reglas:
 
 | Parámetro | Valor |
 |---|---|
-| `model_url` | URL del endpoint del Model `retencion-api` (Fase 7), termina en `/model` |
-| `access_key` | Access Key del Model `retencion-api` |
-| `api_token` | Vacío si el Model se desplegó **sin** autenticación. Si tiene autenticación: la Model API Key |
+| `model_url` | URL de la Application `retencion-api-app` (Fase 7), ej. `https://retencionapi.<dominio>/` |
+| `access_key` | Cualquier valor, ej. `na` |
+| `api_token` | API key del workbench con audiencia **Application** |
 
 ## Preguntas de prueba (en este orden)
 
