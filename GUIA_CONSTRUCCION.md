@@ -204,36 +204,31 @@ Requisitos ya listos: compute cluster por defecto, compute cluster adicional, AI
 
 ---
 
-## Fase 7. Desplegar la API como Model [CAI UI]
+## Fase 7. Desplegar la API como Application [CAI UI]
 
 **Para qué:** el agente no toca datos ni modelos directamente. Llama a esta API, que responde con cifras calculadas por los modelos. Así ninguna cifra la inventa el LLM.
 
-1. En la Terminal de la sesión, prepara los datos de la API (CSV comprimido en `api/datos/`, que el build sí incluye). El Model no usa pyarrow ni las librerías de la sesión, igual que el endpoint de la SIB:
+**Por qué Application y no Model:** en este workbench los Model Deployments llegan a `Model ready` pero ninguna petición termina (`context deadline exceeded`), incluso con una función trivial en Python 3.10 y 3.11. La misma API servida como Application responde en milisegundos y acepta el mismo formato de petición que un Model, así que las herramientas del agente no cambian.
+
+1. En la Terminal de la sesión, prepara los datos de la API (CSV comprimido en `api/datos/`):
    ```
    python api/preparar_datos_api.py
    ```
-   Debe imprimir `OK scores_clientes: 250,000 filas` y `OK mensajes_app: 56 filas`. Repite este paso cada vez que corras el pipeline o el paso 07.
-2. En el proyecto: menú izquierdo **Model Deployments** > **New Model** y llena:
-   - **Name:** `retencion-api`
-   - **Description:** `API de retencion: resumen, cliente, campana, mensaje`
-   - **File:** `api/retencion_api.py`
-   - **Function:** `predecir`
-   - **Example Input:**
-     ```
-     {"accion": "cliente", "nombre": "Laura"}
-     ```
-   - **Root Directory:** vacío. **Build Script Path:** vacío (la API solo usa pandas y numpy del runtime).
-   - **Runtime:** el mismo del proyecto.
-   - **Resource Profile:** 2 vCPU / 8 GiB · **Replicas:** 1
-   - **Enable Authentication:** viene activado por defecto. Para la demo puedes dejarlo activado (más seguro) o desactivarlo (menos pasos). Ver punto 5.
-3. Clic **Deploy Model**. El build toma una foto del proyecto **respetando `.gitignore`** (no incluye `data/` ni `.local/`); por eso la API lee `api/datos/`. Cada vez que regeneres datos: paso 1 y **Deploy New Build**.
-4. Cuando el estado sea **Deployed**, entra a la pestaña **Test**, deja el Example Input y clic **Test**. Debe responder `"segmento": "Persuadible"` y `"mejor_oferta": "Bono 20 GB"`.
-5. Datos que necesitarás en la Fase 9:
-   - **URL del endpoint**: en el Overview del Model, la URL que termina en `/model`.
-   - **Access Key**: Overview > **Settings** > Access Key.
-   - Solo si dejaste la autenticación activada: **User Settings > API Keys** > genera una API key para Models y guárdala.
+   Debe imprimir `OK scores_clientes: 250,000 filas` y `OK mensajes_app: 56 filas`. Repite este paso cada vez que corras el pipeline o el paso 07, y luego reinicia la Application.
+2. **Applications > New Application:**
+   - **Name:** `retencion-api-app` · **Subdomain:** `retencionapi`
+   - **Script:** `api/servidor_api.py`
+   - **Runtime:** el del proyecto (Python 3.11) · **Resource Profile:** 1 vCPU / 4 GiB
+   - Clic **Create Application**.
+3. Al abrir la URL en el navegador debe mostrar `{"success": true, "version": "servidor-api v3", "response": {"ok": true, "accion": "ping", ...}}`.
+4. **API key para el agente:** User Settings > **API Keys** > **Create API Key** con **Audiences: Application** (una key de Models da `401`). Guárdala.
+5. Prueba desde la Terminal, como la llamará el agente:
+   ```
+   curl -sS -X POST https://retencionapi.<dominio>/ -H "Authorization: Bearer <KEY_APPLICATION>" -H "Content-Type: application/json" -d '{"request":{"accion":"cliente","nombre":"Laura"}}' | head -c 300
+   ```
+   Debe responder Laura M., `"segmento": "Persuadible"`, `"mejor_oferta": "Bono 20 GB"`.
 
-Si cambias código o datos después: **Model Deployments > retencion-api > Deploy New Build** (el Model no ve cambios hasta un nuevo build).
+Si cambias código o datos: **Applications > retencion-api-app > Actions > Restart** (la Application lee código y datos solo al arrancar).
 
 ---
 
@@ -290,9 +285,9 @@ Para cada carpeta de `agent_studio/tools/` (`consultar_cliente_360`, `optimizar_
 2. Activa el modo **conversacional**.
 3. **Create Agent** > copia Rol, Objetivo y Contexto de `agent_studio/AGENTE_CONFIG.md` > LLM: el de la 9.1.
 4. Agrega al agente las 4 herramientas y llena en cada una los **parámetros de usuario**:
-   - `model_url`: URL del Model (Fase 7, termina en `/model`)
-   - `access_key`: Access Key del Model
-   - `api_token`: la API key de Models si dejaste la autenticación activada; vacío si la desactivaste.
+   - `model_url`: URL de la Application `retencion-api-app` (Fase 7), ej. `https://retencionapi.<dominio>/`
+   - `access_key`: cualquier valor, ej. `na` (solo lo usaría un Model)
+   - `api_token`: la API key con audiencia **Application** (Fase 7, punto 4)
 
 ### 9.4 Probar
 En el chat de prueba del workflow, ejecuta las 4 preguntas de `AGENTE_CONFIG.md` en orden. Revisa en la traza que cada respuesta use herramientas. Si el agente responde cifras sin llamar herramientas, baja la temperatura y repite la regla 1 al inicio del Objetivo.
